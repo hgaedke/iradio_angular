@@ -58,6 +58,20 @@ const RADIO_STATION_RTL_ITM : RadioStation = {
   color:       '#C0FFC0',
 };
 
+const RADIO_STATION_ABSOLUT_RELAX : RadioStation = {
+  id:          'absolut_relax',
+  displayName: 'Absolut Relax',
+  url:         'https://absolut-relax.live-sm.absolutradio.de/absolut-relax/stream/mp3',
+  color:       '#FFFFC0',
+};
+
+const RADIO_STATION_ABSOLUT_TOP : RadioStation = {
+  id:          'absolut_top',
+  displayName: 'Absolut Top',
+  url:         'https://absolut-top.live-sm.absolutradio.de/absolut-top/stream/mp3',
+  color:       '#FFA080',
+};
+
 // ========== Radio station collections ==========
 
 export const RADIO_STATIONS1 : RadioStation[] = [
@@ -71,9 +85,9 @@ export const RADIO_STATIONS1 : RadioStation[] = [
 
 export const RADIO_STATIONS2 : RadioStation[] = [
   RADIO_STATION_DEUTSCHLANDFUNK_KULTUR,
-  RADIO_STATION_80S_80S,
+  RADIO_STATION_ABSOLUT_RELAX,
   RADIO_STATION_RTL_ITM,
   RADIO_STATION_NDR_KULTUR,
   RADIO_STATION_NDR_INFO,
-  RADIO_STATION_NJOY,
+  RADIO_STATION_ABSOLUT_TOP,
 ];
