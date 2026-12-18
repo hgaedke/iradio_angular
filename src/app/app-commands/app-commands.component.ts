@@ -220,7 +220,9 @@ export class CommandsComponent implements OnInit, OnDestroy {
 
   /**
    * Sends the full status of all apps to the command server.
-   * Apps which have not been active yet are reported with default values.
+   * Apps which have not been active yet are reported with default values: we need to send
+   * a full status always (for the sake of Android apps on attached mobile devices using
+   * "Json.decodeFromString<IRStatus>").
    */
   private sendStatus() {
     const app: AllowedApps = this.appSelectService.getSelectedApp() ?? "radio1";
