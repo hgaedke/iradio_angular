@@ -36,35 +36,9 @@ where "c:/iradio_js/music" is used as global music directory and "c:/iradio_js/v
 * Click on the flash button in the left toolbar to show your music albums. Click on an album to enter it and to play the music inside.
 * Click on the play button in the left toolbar to show your videos. Use the HTML media controls to start/stop a video. Scroll down to see the other videos.
 
-## Use the command server for remote-controlling
-In addition to the previous steps:
-* Start the command server by going to the servers/command_server subdirectory and running  
-        `node app.js`  
-This will establish a small server app which connects to the Angular frontend of the internet radio on port 8082, and to some available mobile device on port 8081. You can then use the mobile device to remote-control the internet radio. Supported commands are: 
-    * `{"notification": "This is a test notification"}` => Shows the given string for some seconds on the internet radio screen.
-    * `{"app": "radio1" | "radio2" | "music" | "video"}` => Switches to the given app.
-    * `{"radio1_station": 0..5}` => Switches the radio station of the radio1 app to the given station number.
-    * `{"radio2_station": 0..5}` => Switches the radio station of the radio2 app to the given station number.
-    * `{"music": "playNextFile"}` => If the music app is active and a file is currently played, switch to the next file.
-    * `{"status": "get"}` => Request the current internet radio status. The internet radio will then send a IRStatus data package.
-* IRStatus packages come in this (self-explaining) format:  
-        `{`  
-        `  "app": "radio1" | "radio2" | "music" | "video",`  
-        `  "radio1_station": 0..5,`  
-        `  "radio2_station": 0..5,`  
-        `  "music": {`  
-        `    "viewMode": "VIEW_MODE_FOLDER" | "VIEW_MODE_PLAYBACK",`  
-        `    "albumName": string,`  
-        `    "currentSongName": string,`  
-        `  },`  
-        `  "video": {`  
-        `    "dummy": string` (not yet implemented)  
-        `  }`  
-        `}`
-
-
 ## Remote control via command server
 The internet radio can be controlled remotely, e.g. from a mobile phone. The command server forwards JSON messages between the mobile device (websocket port 8081) and the internet radio (websocket port 8082).
+In addition to the steps above:
 * Start the command server by going to the servers/command_server subdirectory and running  
         `node app.js`
 * Connect your mobile device (or the test client in servers/command_server/test-notification-client/index.html) to `ws://<host>:8081` and send JSON messages, each containing one command.
