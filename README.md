@@ -68,6 +68,8 @@ The full message format, including all parameters and the status message, is doc
 
 Commands for an app only work while that app is active. Folder and file names as well as indices refer to the lists contained in the status message.
 
+The source code for the corresponding Android app is under [irremote/](irremote/). Build it with Android Studio.
+
 # How-to for Rasbian
 This assumes that you have a Raspberry Pi with Rasbian OS and a touch screen attached, and that you use username "pi".
 
