@@ -1,18 +1,23 @@
 import { Injectable } from "@angular/core";
 import { Subject } from "rxjs/internal/Subject";
-import { MusicStatus } from "./app-status.model";
-import { ViewMode } from "../app-music/app-music.model";
+import { MusicPlaybackStatus, MusicStatus } from "./app-status.model";
+import { MusicFolderContents, ViewMode } from "../app-music/app-music.model";
+import { MusicCommand } from "./app-commands.model";
 
 @Injectable({
     providedIn: 'root',
 })
 export class MusicControlService {
 
-    private commandSubject = new Subject<string>();
+    private commandSubject = new Subject<MusicCommand>();
     public command$ = this.commandSubject.asObservable();
     private status? : MusicStatus;
+    // While the music app is active, it provides its live playback status (e.g. the current playback position).
+    private playbackStatusProvider?: () => MusicPlaybackStatus;
+    // Last known playback status after the music app has been closed.
+    private lastPlaybackStatus: MusicPlaybackStatus = { playing: false, current_time: 0, duration: 0 };
 
-    setCommand(command: string) {
+    setCommand(command: MusicCommand) {
         this.commandSubject.next(command);
     }
 
@@ -21,44 +26,63 @@ export class MusicControlService {
     }
 
     getStatus(): MusicStatus | undefined {
-        return this.status;
+        if (this.status === undefined) {
+            return undefined;
+        }
+        const playbackStatus = this.playbackStatusProvider ? this.playbackStatusProvider() : this.lastPlaybackStatus;
+        return { ...this.status, ...playbackStatus };
+    }
+
+    registerPlaybackStatusProvider(provider: () => MusicPlaybackStatus) {
+        this.playbackStatusProvider = provider;
+    }
+
+    /**
+     * Called when the music app is closed: keeps a snapshot of the last playback status
+     * (playback is stopped then).
+     */
+    unregisterPlaybackStatusProvider() {
+        if (this.playbackStatusProvider) {
+            this.lastPlaybackStatus = { ...this.playbackStatusProvider(), playing: false };
+            this.playbackStatusProvider = undefined;
+        }
     }
 
     setViewMode(viewMode: ViewMode) {
         const viewModeString = (viewMode === ViewMode.VIEW_MODE_FOLDER) ? 'VIEW_MODE_FOLDER' : 'VIEW_MODE_PLAYBACK';
-        if (this.status !== undefined) {
-            this.status.viewMode = viewModeString;
-        } else {
-            this.status = {
-                viewMode: viewModeString,
-                albumName: undefined,
-                currentSongName: undefined,
-            }
-        }
+        this.updateStatus({ view_mode: viewModeString });
     }
 
     setAlbumName(albumName: string) {
-        if (this.status !== undefined) {
-            this.status.albumName = albumName;
-        } else {
-            this.status = {
-                viewMode: undefined,
-                albumName: albumName,
-                currentSongName: undefined,
-            }
-        }
+        this.updateStatus({ album_name: albumName });
     }
 
     setCurrentSongName(currentSongName: string) {
-        if (this.status !== undefined) {
-            this.status.currentSongName = currentSongName;
-        } else {
-            this.status = {
-                viewMode: undefined,
-                albumName: undefined,
-                currentSongName: currentSongName,
-            }
-        }
+        this.updateStatus({ current_song_name: currentSongName });
+    }
+
+    setFolderContents(folder: string, folderContents: MusicFolderContents) {
+        this.updateStatus({
+            folder,
+            directories: [...folderContents.directories],
+            files: [...folderContents.files],
+        });
+    }
+
+    private updateStatus(changes: Partial<MusicStatus>) {
+        this.status = {
+            view_mode: undefined,
+            album_name: undefined,
+            current_song_name: undefined,
+            folder: undefined,
+            directories: [],
+            files: [],
+            playing: false,
+            current_time: 0,
+            duration: 0,
+            ...this.status,
+            ...changes,
+        };
     }
 
 }

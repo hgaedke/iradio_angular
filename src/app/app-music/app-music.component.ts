@@ -3,6 +3,8 @@ import { MusicFolderContents, ViewMode } from './app-music.model';
 import { MediaServerAccessService } from '../shared/app-music.media-server-access.service';
 import { MusicControlService } from '../shared/music-control-service';
 import { Subscription } from 'rxjs/internal/Subscription';
+import { MusicCommand } from '../shared/app-commands.model';
+import { MusicPlaybackStatus } from '../shared/app-status.model';
 
 // Workaround: found no other possibility to access the musicComponent inside playNextFile().
 let musicComponent: MusicComponent | undefined = undefined;
@@ -18,6 +20,8 @@ export class MusicComponent implements OnInit {
 
   private FIRST_BACKGROUND_COLOR: string = '#FFC0C0';
   private SECOND_BACKGROUND_COLOR: string = '#C0C0FF';
+  private DEFAULT_SEEK_SECONDS: number = 10; // default offset for forward / rewind commands
+  private SCROLL_PAGE_FACTOR: number = 0.8; // scroll_up / scroll_down commands scroll by 80 % of the visible list height
 
   ViewMode = ViewMode; // necessary to access ViewMode from template
 
@@ -88,9 +92,24 @@ export class MusicComponent implements OnInit {
       }
     });
 
+    this.musicControlService.registerPlaybackStatusProvider(() => this.getPlaybackStatus());
+
     this.destroyRef.onDestroy(() => {
       this.stopPlayback();
+      this.musicControlService.unregisterPlaybackStatusProvider();
     });
+  }
+
+  /**
+   * @returns The current playback status of the audio element, e.g. the playback position.
+   */
+  private getPlaybackStatus(): MusicPlaybackStatus {
+    const audio = this.getLoadedAudio();
+    return {
+      playing: audio ? (!audio.paused && !audio.ended) : false,
+      current_time: audio ? audio.currentTime : 0,
+      duration: (audio && isFinite(audio.duration)) ? audio.duration : 0,
+    };
   }
 
   ngOnInit() {
@@ -98,13 +117,7 @@ export class MusicComponent implements OnInit {
       next: (command) => {
         try {
           console.log(this.LOG_PREFIX + 'Received message:', command);
-          if (this.viewMode === ViewMode.VIEW_MODE_PLAYBACK) {
-            if (command === 'playNextFile') {
-              this.playNextFile();
-            }
-          } else {
-            console.log(this.LOG_PREFIX + 'Ignoring received message %s, because not in playback mode.', command);
-          }
+          this.processCommand(command);
 
         } catch (e) {
           console.error(this.LOG_PREFIX + 'Error processing next value from MusicControlService: ' + e);
@@ -124,6 +137,182 @@ export class MusicComponent implements OnInit {
   }
 
   /**
+   * Executes a command received via MusicControlService (see CommandsComponent).
+   *
+   * @param cmd
+   */
+  processCommand(cmd: MusicCommand) {
+    switch (cmd.command) {
+      case 'open_folder': {
+        if (this.viewMode !== ViewMode.VIEW_MODE_FOLDER) {
+          console.log(this.LOG_PREFIX + 'Ignoring command open_folder, because not in folder mode.');
+          return;
+        }
+        const folder = this.resolveEntry(cmd.folder, this.folderContents.directories);
+        if (folder === undefined) {
+          console.log(this.LOG_PREFIX + 'Ignoring command open_folder, unknown folder:', cmd.folder);
+          return;
+        }
+        this.onSelectSubdirectory(folder);
+        break;
+      }
+
+      case 'back':
+        if (this.relativeDirectory() === '.') {
+          console.log(this.LOG_PREFIX + 'Ignoring command back, because already in top folder.');
+          return;
+        }
+        this.onClickBackButton();
+        break;
+
+      case 'play_file': {
+        if (!this.isPlaybackPossible(cmd.command)) {
+          return;
+        }
+        const file = this.resolveEntry(cmd.file, this.folderContents.files);
+        if (file === undefined) {
+          console.log(this.LOG_PREFIX + 'Ignoring command play_file, unknown file:', cmd.file);
+          return;
+        }
+        this.onSelectPlayableFile(file);
+        break;
+      }
+
+      case 'play_next_file':
+        if (this.isPlaybackPossible(cmd.command)) {
+          this.playNextFile();
+        }
+        break;
+
+      case 'play_previous_file':
+        if (this.isPlaybackPossible(cmd.command)) {
+          this.playPreviousFile();
+        }
+        break;
+
+      case 'play': {
+        if (!this.isPlaybackPossible(cmd.command)) {
+          return;
+        }
+        const audio = this.getLoadedAudio();
+        if (audio) {
+          audio.play().catch((e) => console.error(this.LOG_PREFIX + 'Error resuming playback: ' + e));
+        } else {
+          this.onSelectPlayableFile(this.folderContents.files[0]);
+        }
+        break;
+      }
+
+      case 'pause':
+        this.getLoadedAudio(cmd.command)?.pause();
+        break;
+
+      case 'stop': {
+        const audio = this.getLoadedAudio(cmd.command);
+        if (audio) {
+          audio.pause();
+          audio.currentTime = 0;
+        }
+        break;
+      }
+
+      case 'forward':
+      case 'rewind': {
+        const audio = this.getLoadedAudio(cmd.command);
+        if (!audio) {
+          return;
+        }
+        const seconds = (typeof cmd.seconds === 'number' && cmd.seconds > 0) ? cmd.seconds : this.DEFAULT_SEEK_SECONDS;
+        let newTime = audio.currentTime + ((cmd.command === 'forward') ? seconds : -seconds);
+        if (isFinite(audio.duration)) {
+          newTime = Math.min(newTime, audio.duration);
+        }
+        audio.currentTime = Math.max(0, newTime);
+        break;
+      }
+
+      case 'scroll_up':
+        this.scrollListByPage(-1);
+        break;
+
+      case 'scroll_down':
+        this.scrollListByPage(1);
+        break;
+
+      case 'scroll_to': {
+        const rowCount = this.getCurrentRows().length;
+        if (cmd.index === undefined || !Number.isInteger(cmd.index) || cmd.index < 0 || cmd.index >= rowCount) {
+          console.log(this.LOG_PREFIX + 'Ignoring command scroll_to, invalid index:', cmd.index);
+          return;
+        }
+        this.updateScrollPosition(cmd.index);
+        break;
+      }
+    }
+  }
+
+  /**
+   * @param commandName Used for logging only.
+   * @returns true if in playback mode and there is at least one file to play.
+   */
+  private isPlaybackPossible(commandName: string): boolean {
+    if (this.viewMode !== ViewMode.VIEW_MODE_PLAYBACK || this.folderContents.files.length === 0) {
+      console.log(this.LOG_PREFIX + 'Ignoring command %s, because not in playback mode.', commandName);
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * @param commandName If given, a log message is written if no song is loaded (used for logging only).
+   * @returns The audio element, if it exists (i.e. in playback mode) and a song has been loaded into it; undefined otherwise.
+   */
+  private getLoadedAudio(commandName?: string): HTMLAudioElement | undefined {
+    const audio: HTMLAudioElement | undefined = this.audioElement?.nativeElement;
+    if (!audio || !audio.src) {
+      if (commandName) {
+        console.log(this.LOG_PREFIX + 'Ignoring command %s, because no song is loaded.', commandName);
+      }
+      return undefined;
+    }
+    return audio;
+  }
+
+  /**
+   * @param entry Entry name or index.
+   * @param entries
+   * @returns The entry name, if entry is contained in entries (by name) or is a valid index; undefined otherwise.
+   */
+  private resolveEntry(entry: string | number | undefined, entries: string[]): string | undefined {
+    if (typeof entry === 'number') {
+      return (Number.isInteger(entry) && entry >= 0 && entry < entries.length) ? entries[entry] : undefined;
+    }
+    if (typeof entry === 'string' && entries.includes(entry)) {
+      return entry;
+    }
+    return undefined;
+  }
+
+  /**
+   * @returns The entries currently shown in the list (folders in folder mode, files in playback mode).
+   */
+  private getCurrentRows(): string[] {
+    return (this.viewMode === ViewMode.VIEW_MODE_FOLDER) ? this.folderContents.directories : this.folderContents.files;
+  }
+
+  /**
+   * Scrolls the list by roughly one page.
+   *
+   * @param direction -1: up; 1: down
+   */
+  scrollListByPage(direction: -1 | 1) {
+    const listDiv = document.getElementById('list');
+    if (listDiv) {
+      listDiv.scrollBy({ top: direction * listDiv.clientHeight * this.SCROLL_PAGE_FACTOR, behavior: 'smooth' });
+    }
+  }
+
+  /**
    * Gets the folder contents of this.relativeDirectory by sending a HTTP get request.
    * Then, sets the viewMode depending on the results.
    */
@@ -134,6 +323,7 @@ export class MusicComponent implements OnInit {
         directories : folderContents.directories,
         files: folderContents.files,
       };
+      this.musicControlService.setFolderContents(this.relativeDirectory(), this.folderContents);
       this.updateViewMode();
       this.updateBackButtonVisibility();
       this.updateAlbumName();
@@ -316,6 +506,16 @@ export class MusicComponent implements OnInit {
   }
 
   /**
+   * Starts playing the previous file in the list (wrapping around to the last file).
+   */
+  playPreviousFile() {
+    const fileCount = this.folderContents.files.length;
+    const indexOfCurrentSong = this.getIndex(this.currentSongName, this.folderContents.files);
+    const indexOfPreviousSong = (indexOfCurrentSong <= 0) ? fileCount - 1 : indexOfCurrentSong - 1;
+    this.onSelectPlayableFile(this.folderContents.files[indexOfPreviousSong]);
+  }
+
+  /**
    * @param containedElement 
    * @param container 
    * @returns The index of containedElement in container; -1 if containedElement is not contained in container.
@@ -347,6 +547,8 @@ export class MusicComponent implements OnInit {
     }
     
     this.stopPlayback();
+    this.currentSongName = '';
+    this.musicControlService.setCurrentSongName(this.currentSongName);
 
     this.relativeDirectory.set(this.relativeDirectory().substring(0, indexSlash));
     this.enterActionDeferred = 'BACK';

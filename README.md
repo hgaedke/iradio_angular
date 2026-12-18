@@ -37,6 +37,37 @@ where "c:/iradio_js/music" is used as global music directory and "c:/iradio_js/v
 * Click on the play button in the left toolbar to show your videos. Use the HTML media controls to start/stop a video. Scroll down to see the other videos.
 
 
+## Remote control via command server
+The internet radio can be controlled remotely, e.g. from a mobile phone. The command server forwards JSON messages between the mobile device (websocket port 8081) and the internet radio (websocket port 8082).
+* Start the command server by going to the servers/command_server subdirectory and running  
+        `node app.js`
+* Connect your mobile device (or the test client in servers/command_server/test-notification-client/index.html) to `ws://<host>:8081` and send JSON messages, each containing one command.
+
+The full message format, including all parameters and the status message, is documented in src/app/app-commands/app-commands.component.ts. Overview:
+
+| Message | Effect |
+| --- | --- |
+| `{"notification": "Hello"}` | Shows a notification on the screen. |
+| `{"app": "radio1"}` | Switches to app `radio1`, `radio2`, `music` or `video`. |
+| `{"radio_station": 2}` | Switches the active radio app (radio1 or radio2) to station 2 (0..5). |
+| `{"music": "open_folder", "folder": "80er"}` | Enters a music folder (by name or by index). |
+| `{"music": "back"}` | Goes to the parent music folder. |
+| `{"music": "play_file", "file": "Piano.mp3"}` | Plays a file of the current album (by name or by index). |
+| `{"music": "play_next_file"}`, `{"music": "play_previous_file"}` | Plays the next / previous file of the current album. |
+| `{"music": "play"}` | Resumes the current song (or starts the first file of the album if no song is loaded). |
+| `{"music": "pause"}`, `{"music": "stop"}` | Pauses / stops (pause and rewind to start) the current song. |
+| `{"music": "forward", "seconds": 30}`, `{"music": "rewind"}` | Skips forward / back in the current song (default: 10 s). |
+| `{"music": "scroll_up"}`, `{"music": "scroll_down"}` | Scrolls the music list by roughly one page. |
+| `{"music": "scroll_to", "index": 5}` | Centers row 5 of the music list. |
+| `{"video": "play", "file": 0}` | Starts a video (by name or by index); without `file` the active video is resumed. |
+| `{"video": "pause"}`, `{"video": "stop"}` | Pauses / stops (pause and rewind to start) the active video. |
+| `{"video": "forward", "seconds": 30}`, `{"video": "rewind"}` | Skips forward / back in the active video (default: 10 s). |
+| `{"video": "scroll_up"}`, `{"video": "scroll_down"}` | Scrolls the video list by roughly one page. |
+| `{"video": "scroll_to", "index": 1}` | Scrolls to video 1 and makes it the active video. |
+| `{"status": "get"}` | Replies with the status: active app, current station number and all stations (name and color) of the active radio app, music folder contents, current song and its playback state, video list and playback state. |
+
+Commands for an app only work while that app is active. Folder and file names as well as indices refer to the lists contained in the status message.
+
 # How-to for Rasbian
 This assumes that you have a Raspberry Pi with Rasbian OS and a touch screen attached, and that you use username "pi".
 

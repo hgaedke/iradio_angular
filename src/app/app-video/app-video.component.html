@@ -1,9 +1,9 @@
-<div id="container" class="container">
-  <div id="header" class="header content">{{title}}</div>>
+<div id="container" class="container" #container>
+  <div id="header" class="header content">{{title}}</div>
   <div id="list" class="list content">
     @for (fileName of folderContents.files; track fileName) {
       <p>
-        <video width="100%" controls>
+        <video #videoElement width="100%" controls (play)="onVideoPlay($index)">
           <source [src]="getVideoFileStreamURL(fileName)" type="video/mp4">
           Your browser does not support the video tag.
         </video>

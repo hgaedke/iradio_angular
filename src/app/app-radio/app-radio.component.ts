@@ -127,11 +127,6 @@ export class RadioComponent implements OnInit{
   onSelectStation(stationId: string) {
     this.play(stationId);
     this.watchdogRestartCounter = 0;
-
-    const stationNumber = this.getStationNumber(stationId);
-    if (stationNumber !== undefined) {
-      this.stationSelectService.setSelectedRadioStation(this.instance, stationNumber);
-    }
   }
 
   /**
@@ -153,9 +148,11 @@ export class RadioComponent implements OnInit{
    * @param station_number
    */
   onSelectStationByNumber(station_number: number) {
-    if (this.radioStations && station_number < this.radioStations.length) {
+    if (this.radioStations && Number.isInteger(station_number) && station_number >= 0 && station_number < this.radioStations.length) {
       const radioStation: RadioStation = this.radioStations[station_number];
       this.onSelectStation(radioStation.id);
+    } else {
+      console.log(this.LOG_PREFIX + 'Ignoring invalid station number:', station_number);
     }
   }
 
@@ -186,6 +183,13 @@ export class RadioComponent implements OnInit{
     this.onTimeUpdate(); // quick-init the time string
 
     this.activeStation = selectedStation;
+
+    // Report the station here (and not only on user selection), so that the status also
+    // reflects station switches done by the watchdog.
+    const stationNumber = this.getStationNumber(stationId);
+    if (stationNumber !== undefined && stationNumber >= 0) {
+      this.stationSelectService.setSelectedRadioStation(this.instance, stationNumber);
+    }
   }
 
   /**

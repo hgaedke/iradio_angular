@@ -35,6 +35,10 @@
  *                          v                                      |
  *                    Mobile phone                        Internet radio (Angular web frontend)
  * 
+ * The supported commands (e.g. switching apps, radio stations, navigating music
+ * folders, controlling videos) and the status message are documented in
+ * src/app/app-commands/app-commands.component.ts.
+ * 
  * To start this app, go to this directory and run  
  *         `node app.js`
  */
