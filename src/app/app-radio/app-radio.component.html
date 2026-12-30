@@ -12,5 +12,5 @@
     </div>
   }
   <div id="footer" class="radio-station-grid-cell footer">{{activeStation?.displayName}} &nbsp;&nbsp; #err: {{watchdogRestartCounter}} &nbsp;&nbsp; {{currentSystemTime | date:'H:mm:ss'}}</div>
-  <audio #audioElement (timeupdate)="onTimeUpdate()"></audio>
+  <audio id="audioElement" #audioElement (timeupdate)="onTimeUpdate()"></audio>
 </div>

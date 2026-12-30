@@ -15,7 +15,7 @@ export class MusicControlService {
     // While the music app is active, it provides its live playback status (e.g. the current playback position).
     private playbackStatusProvider?: () => MusicPlaybackStatus;
     // Last known playback status after the music app has been closed.
-    private lastPlaybackStatus: MusicPlaybackStatus = { playing: false, current_time: 0, duration: 0 };
+    private lastPlaybackStatus: MusicPlaybackStatus = { playing: false, current_time: 0, duration: 0, volume: 0.0 };
 
     setCommand(command: MusicCommand) {
         this.commandSubject.next(command);
@@ -80,6 +80,7 @@ export class MusicControlService {
             playing: false,
             current_time: 0,
             duration: 0,
+            volume: 0.0,
             ...this.status,
             ...changes,
         };

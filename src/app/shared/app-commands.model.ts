@@ -17,6 +17,7 @@ export const MUSIC_COMMANDS = [
   'scroll_up',          // scroll the list up by roughly one page
   'scroll_down',        // scroll the list down by roughly one page
   'scroll_to',          // param index: center the list entry with the given index
+  'volume',             // set volume
 ] as const;
 export type MusicCommandName = typeof MUSIC_COMMANDS[number];
 
@@ -26,6 +27,7 @@ export type MusicCommand = {
   file?: string | number;   // file name or index in the list of files
   index?: number;           // list row index
   seconds?: number;         // seek offset for forward / rewind
+  level?: number;           // target volume level in [0.0, 1.0], where 0.0 is quiet and 1.0 is loud
 };
 
 export const VIDEO_COMMANDS = [
@@ -37,6 +39,7 @@ export const VIDEO_COMMANDS = [
   'scroll_up',   // scroll the list up by roughly one page
   'scroll_down', // scroll the list down by roughly one page
   'scroll_to',   // param index: scroll to the video with the given index and make it the active video
+  'volume',      // set volume
 ] as const;
 export type VideoCommandName = typeof VIDEO_COMMANDS[number];
 
@@ -45,4 +48,5 @@ export type VideoCommand = {
   file?: string | number; // file name or index in the list of videos
   index?: number;         // list index
   seconds?: number;       // seek offset for forward / rewind
+  level?: number;        // target volume level in [0.0, 1.0], where 0.0 is quiet and 1.0 is loud
 };

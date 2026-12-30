@@ -6,6 +6,7 @@ import { NotificationService } from '../shared/notification-service';
 import { AllowedApps } from '../shared/app-common-types.model';
 import { AppSelectService } from '../shared/app-select-service';
 import { StationSelectService } from '../shared/station-select-service';
+import { VolumeSelectService } from '../shared/volume-select-service';
 import { MusicControlService } from '../shared/music-control-service';
 import { VideoControlService } from '../shared/video-control-service';
 import { AppStatus, MusicStatus, VideoStatus } from '../shared/app-status.model';
@@ -26,6 +27,7 @@ import { RadioStation } from '../shared/app-radio.model';
  *
  *   -- Radio apps (work only while app "radio1" or "radio2" is active) --
  *     "radio_station": 0..5,                               -> switches the station of the active radio app to the given number
+ *     "volume": 0.0 .. 1.0,                                -> sets the volume between 0.0 (quiet) and 1.0 (loud)
  *
  *   -- Music app (works only while app "music" is active) --
  *     "music": "open_folder", "folder": <name> | <index>,  -> enters the given subfolder (only in VIEW_MODE_FOLDER);
@@ -44,9 +46,11 @@ import { RadioStation } from '../shared/app-radio.model';
  *     "music": "scroll_up" | "scroll_down",                -> scrolls the list up / down by roughly one page
  *     "music": "scroll_to", "index": <index>,              -> scrolls the list so that the row with the given index is centered
  *                                                             (rows are the folders in VIEW_MODE_FOLDER, the files in VIEW_MODE_PLAYBACK)
+ *     "music": "volume", "level": <volume>                 -> sets the current volume to <volume>, which is a float value in [0.0, 1.0],
+ *                                                             where 0.0 is quiet and 1.0 is loud; works only in VIEW_MODE_PLAYBACK
  *
  *   -- Video app (works only while app "video" is active) --
- *   The commands play/pause/stop/forward/rewind act on the "active video": the video started last
+ *   The commands play/pause/stop/forward/rewind/volume act on the "active video": the video started last
  *   (by command or by the user) or selected via "scroll_to"; initially the first video.
  *     "video": "play" [, "file": <name> | <index>],        -> starts the given video and makes it the active video, or resumes
  *                                                             the active video if "file" is omitted; <index> refers to status.video.files.
@@ -57,6 +61,8 @@ import { RadioStation } from '../shared/app-radio.model';
  *     "video": "rewind" [, "seconds": <s>],                -> skips back in the active video by <s> seconds (default: 10)
  *     "video": "scroll_up" | "scroll_down",                -> scrolls the video list up / down by roughly one page
  *     "video": "scroll_to", "index": <index>,              -> scrolls to the video with the given index and makes it the active video
+ *     "video": "volume", "level": <volume>                 -> sets the current volume to <volume>, which is a float value in [0.0, 1.0],
+ *                                                             where 0.0 is quiet and 1.0 is loud
  *
  *   "status": "get",                                       -> request the current status, which will be sent back afterwards
  * }
@@ -66,6 +72,7 @@ import { RadioStation } from '../shared/app-radio.model';
  *   {"radio_station": 3}
  *   {"music": "open_folder", "folder": "80er"}
  *   {"music": "play_file", "file": 2}
+ *   {"music": "volume", "level": 0.5}
  *   {"video": "play", "file": 0}
  *   {"video": "forward", "seconds": 30}
  *
@@ -88,6 +95,8 @@ import { RadioStation } from '../shared/app-radio.model';
  *     "playing": boolean,                                  -> whether the current song is playing
  *     "current_time": number,                              -> playback position of the current song in seconds
  *     "duration": number,                                  -> duration of the current song in seconds; 0 if unknown or no song loaded
+ *     "volume": 0.0 .. 1.0,                                -> volume of the current song (0.0 is quiet, 1.0 is loud), absent if
+ *                                                             no song is currently played
  *   },
  *   "video": {                                             -> current (or last) state of app video
  *     "files": string[],                                   -> video files in the displayed order (targets for "play" / "scroll_to")
@@ -96,6 +105,8 @@ import { RadioStation } from '../shared/app-radio.model';
  *     "playing": boolean,                                  -> whether the active video is playing
  *     "current_time": number,                              -> playback position of the active video in seconds
  *     "duration": number,                                  -> duration of the active video in seconds; 0 if unknown
+ *     "volume": 0.0 .. 1.0,                                -> volume of the active video (0.0 is quiet, 1.0 is loud); absent if no
+ *                                                             video is active
  *   }
  * }
  *
@@ -123,6 +134,7 @@ export class CommandsComponent implements OnInit, OnDestroy {
   private notificationService = inject(NotificationService);
   private appSelectService = inject(AppSelectService);
   private stationSelectService = inject(StationSelectService);
+  private volumeSelectService = inject(VolumeSelectService);
   private musicControlService = inject(MusicControlService);
   private videoControlService = inject(VideoControlService);
 
@@ -148,6 +160,10 @@ export class CommandsComponent implements OnInit, OnDestroy {
             // forward to the active radio app via StationSelectService
             this.forwardStationSelection(jsonMessage.radio_station);
           }
+          else if (jsonMessage.volume !== undefined) {
+            // forward to the active radio app via StationSelectService
+            this.forwardVolumeSelection(jsonMessage.volume);
+          }
           else if (jsonMessage.music) {
             // forward to app-music via MusicControlService
             if (MUSIC_COMMANDS.includes(jsonMessage.music)) {
@@ -157,6 +173,7 @@ export class CommandsComponent implements OnInit, OnDestroy {
                 file: jsonMessage.file,
                 index: jsonMessage.index,
                 seconds: jsonMessage.seconds,
+                level: jsonMessage.level,
               });
             } else {
               console.log(this.LOG_PREFIX + 'Ignoring unknown music command:', jsonMessage.music);
@@ -170,6 +187,7 @@ export class CommandsComponent implements OnInit, OnDestroy {
                 file: jsonMessage.file,
                 index: jsonMessage.index,
                 seconds: jsonMessage.seconds,
+                level: jsonMessage.level
               });
             } else {
               console.log(this.LOG_PREFIX + 'Ignoring unknown video command:', jsonMessage.video);
@@ -219,6 +237,24 @@ export class CommandsComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Forwards the volume selection to the active radio app; ignored if no radio app is active.
+   *
+   * @param volume Volume in [0.0, 1.0], where 0.0 is quit and 1.0 is loud; anything else is clamped.
+   */
+  private forwardVolumeSelection(volume: unknown) {
+    const app = this.appSelectService.getSelectedApp();
+    if (app !== 'radio1' && app !== 'radio2') {
+      console.log(this.LOG_PREFIX + 'Ignoring volume, because no radio app is active.');
+      return;
+    }
+    if (typeof volume !== 'number') {
+      console.log(this.LOG_PREFIX + 'Ignoring invalid volume:', volume);
+      return;
+    }
+    this.volumeSelectService.selectVolume(app, volume);
+  }
+
+  /**
    * Sends the full status of all apps to the command server.
    * Apps which have not been active yet are reported with default values: we need to send
    * a full status always (for the sake of Android apps on attached mobile devices using
@@ -236,6 +272,7 @@ export class CommandsComponent implements OnInit, OnDestroy {
       playing: false,
       current_time: 0,
       duration: 0,
+      volume: 0.0,
     };
     const video: VideoStatus = this.videoControlService.getStatus() ?? {
       files: [],
@@ -244,6 +281,7 @@ export class CommandsComponent implements OnInit, OnDestroy {
       playing: false,
       current_time: 0,
       duration: 0,
+      volume: 0.0,
     };
     const status: AppStatus = {
       app,

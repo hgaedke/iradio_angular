@@ -2,6 +2,7 @@ import { Component, computed, ElementRef, inject, Input, OnInit, SimpleChanges, 
 import { DatePipe } from '@angular/common';
 import { RadioStation } from '../shared/app-radio.model';
 import { StationSelectService } from '../shared/station-select-service';
+import { VolumeSelectService } from '../shared/volume-select-service';
 import { Subscription } from 'rxjs/internal/Subscription';
 
 /**
@@ -44,6 +45,8 @@ export class RadioComponent implements OnInit{
 
   private stationSelectService: StationSelectService = inject(StationSelectService);
   private stationSelectSubscription!: Subscription;
+  private volumeSelectService: VolumeSelectService = inject(VolumeSelectService);
+  private volumeSelectSubscription!: Subscription;
 
   ngOnInit(): void {
     this.stationSelectSubscription = this.stationSelectService.getSelectedRadio1StationObservable(this.instance).subscribe({
@@ -61,6 +64,23 @@ export class RadioComponent implements OnInit{
       },
       complete: () => {
         console.log(this.LOG_PREFIX + 'StationSelectService closed.');
+      }
+    });
+
+    this.volumeSelectSubscription = this.volumeSelectService.getSelectedRadio1VolumeObservable(this.instance).subscribe({
+      next: (volume) => {
+        try {
+          console.log(this.LOG_PREFIX + 'Received message:', volume);
+          this.onSelectVolume(volume);
+        } catch (e) {
+          console.error(this.LOG_PREFIX + 'Error processing next value from VolumeSelectService: ' + e);
+        }
+      },
+      error: (err) => {
+        console.error(this.LOG_PREFIX + 'Error in communication with VolumeSelectService: ' + err);
+      },
+      complete: () => {
+        console.log(this.LOG_PREFIX + 'VolumeSelectService closed.');
       }
     });
   }
@@ -86,6 +106,22 @@ export class RadioComponent implements OnInit{
     // This cannot be done in ngAfterContentInit, because at that time
     // the audio element does not yet exist.
     this.onSelectStation(this.radioStations[0].id); 
+  }
+
+  /**
+   * @returns the current audioElement volume in [0, 1], where 0 is quit and 1 is loud.
+   */
+  getVolume() : number {
+    return this.audioElement.nativeElement.volume;
+  }
+
+  /**
+   * Sets the audioElement volume.
+   * 
+   * @param volume Volume in [0, 1], where 0 is quiet and 1 is loud.
+   */
+  setVolume(volume: number) {
+    this.audioElement.nativeElement.volume = volume;
   }
 
   /**
@@ -154,6 +190,23 @@ export class RadioComponent implements OnInit{
     } else {
       console.log(this.LOG_PREFIX + 'Ignoring invalid station number:', station_number);
     }
+  }
+
+  /**
+   * Sets the volume to volume.
+   * 
+   * @param volume Volume in [0.0, 1.0], where 0.0 is quiet and 1.0 is loud. Other values are clamped.
+   */
+  onSelectVolume(volume: number) {
+    if (volume < 0) {
+      volume = 0;
+      console.log(this.LOG_PREFIX + 'Clamping volume to:', volume);
+    }
+    if (volume > 1) {
+      volume = 1;
+      console.log(this.LOG_PREFIX + 'Clamping volume to:', volume);
+    }
+    this.setVolume(volume);
   }
 
   /**

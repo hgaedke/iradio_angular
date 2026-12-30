@@ -109,6 +109,7 @@ export class MusicComponent implements OnInit {
       playing: audio ? (!audio.paused && !audio.ended) : false,
       current_time: audio ? audio.currentTime : 0,
       duration: (audio && isFinite(audio.duration)) ? audio.duration : 0,
+      volume: audio ? audio.volume : 0.0,
     };
   }
 
@@ -248,6 +249,15 @@ export class MusicComponent implements OnInit {
         this.updateScrollPosition(cmd.index);
         break;
       }
+
+      case 'volume': {
+        const level = (cmd.level !== undefined) ? this.resolveLevel(cmd.level) : undefined;
+        if (level === undefined) {
+          console.log(this.LOG_PREFIX + 'Ignoring command volume, invalid level:', cmd.level);
+          return;
+        }
+        this.setVolume(level);
+      }
     }
   }
 
@@ -298,6 +308,26 @@ export class MusicComponent implements OnInit {
    */
   private getCurrentRows(): string[] {
     return (this.viewMode === ViewMode.VIEW_MODE_FOLDER) ? this.folderContents.directories : this.folderContents.files;
+  }
+
+  /**
+   * @param level Volume level.
+   * @returns The level in [0.0, 1.0], undefined if value is inappropriate.
+   */
+  private resolveLevel(level: string | number): number | undefined {
+    const levelAsNumber: number = Number(level);
+    if (isNaN(levelAsNumber)) {
+      console.log(this.LOG_PREFIX + 'Ignoring invalid volume level', level);
+    }
+    if (levelAsNumber < 0.0) {
+      console.log(this.LOG_PREFIX + 'Clamping level', levelAsNumber , 'to 0.0');
+      return 0.0;
+    }
+    if (levelAsNumber > 1.0) {
+      console.log(this.LOG_PREFIX + 'Clamping level', levelAsNumber , 'to 1.0');
+      return 1.0;
+    }
+    return levelAsNumber;
   }
 
   /**
@@ -468,6 +498,17 @@ export class MusicComponent implements OnInit {
   stopPlayback() {
     this.audioElement?.nativeElement.pause(); // ? in case this function was called in folder view mode
     this.audioElement?.nativeElement.removeEventListener('ended', this.playNextFile);
+  }
+
+  /**
+   * Sets the volume of the currently payed song to level.
+   * 
+   * @param level volume level in [0.0, 1.0]
+   */
+  private setVolume(level: number) {
+    if (this.audioElement !== undefined) {
+      this.audioElement!.nativeElement.volume = level;
+    }
   }
 
   /**

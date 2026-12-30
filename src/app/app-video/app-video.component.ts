@@ -175,6 +175,15 @@ export class VideoComponent implements OnInit {
         this.scrollToVideo(index);
         break;
       }
+
+      case 'volume': {
+        const level = (cmd.level !== undefined) ? this.resolveLevel(cmd.level) : undefined;
+        if (level === undefined) {
+          console.log(this.LOG_PREFIX + 'Ignoring command volume, invalid level:', cmd.level);
+          return;
+        }
+        this.setVolume(level);
+      }
     }
   }
 
@@ -191,6 +200,7 @@ export class VideoComponent implements OnInit {
       playing: video ? (!video.paused && !video.ended) : false,
       current_time: video ? video.currentTime : 0,
       duration: (video && isFinite(video.duration)) ? video.duration : 0,
+      volume: video ? video.volume : 0.0,
     };
   }
 
@@ -205,6 +215,26 @@ export class VideoComponent implements OnInit {
     }
     const index = files.indexOf(file);
     return (index >= 0) ? index : undefined;
+  }
+
+  /**
+   * @param level Volume level.
+   * @returns The level in [0.0, 1.0], undefined if value is inappropriate.
+   */
+  private resolveLevel(level: string | number): number | undefined {
+    const levelAsNumber: number = Number(level);
+    if (isNaN(levelAsNumber)) {
+      console.log(this.LOG_PREFIX + 'Ignoring invalid volume level', level);
+    }
+    if (levelAsNumber < 0.0) {
+      console.log(this.LOG_PREFIX + 'Clamping level', levelAsNumber , 'to 0.0');
+      return 0.0;
+    }
+    if (levelAsNumber > 1.0) {
+      console.log(this.LOG_PREFIX + 'Clamping level', levelAsNumber , 'to 1.0');
+      return 1.0;
+    }
+    return levelAsNumber;
   }
 
   /**
@@ -227,6 +257,17 @@ export class VideoComponent implements OnInit {
   private scrollByPage(direction: -1 | 1) {
     const containerDiv = this.container.nativeElement;
     containerDiv.scrollBy({ top: direction * containerDiv.clientHeight * this.SCROLL_PAGE_FACTOR, behavior: 'smooth' });
+  }
+
+  /**
+   * Sets the volume of the active video to level.
+   * 
+   * @param level volume level in [0.0, 1.0]
+   */
+  private setVolume(level: number) {
+    if (this.getVideo(this.activeIndex) !== undefined) {
+      this.getVideo(this.activeIndex)!.volume = level;
+    }
   }
 
 }

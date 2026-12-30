@@ -23,9 +23,11 @@ export type MusicStatus = {
   playing: boolean;                // whether the current song is currently playing
   current_time: number;            // playback position of the current song in s
   duration: number;                // duration of the current song in s; 0 if not yet known or no song loaded
+  volume: number;                  // volume level of the current song in [0.0, 1.0], where 0.0 is quiet and 1.0 is loud;
+                                   // 0.0 if no song is played
 }
 
-export type MusicPlaybackStatus = Pick<MusicStatus, 'playing' | 'current_time' | 'duration'>;
+export type MusicPlaybackStatus = Pick<MusicStatus, 'playing' | 'current_time' | 'duration' | 'volume'>;
 
 export type VideoStatus = {
   files: string[];      // video files in the displayed order
@@ -34,4 +36,5 @@ export type VideoStatus = {
   playing: boolean;     // whether the active video is currently playing
   current_time: number; // playback position of the active video in s
   duration: number;     // duration of the active video in s; 0 if not yet known
+  volume: number;       // volume level of the active video in [0.0, 1.0], where 0.0 is quiet and 1.0 is loud; 0.0 if no video is active
 }
