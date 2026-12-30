@@ -33,6 +33,7 @@ data class MusicStatus(
     val playing: Boolean,
     val currentTime: Double,
     val duration: Double,
+    val volume: Double,
 ) {
     val isPlaybackView: Boolean get() = viewMode == "VIEW_MODE_PLAYBACK"
 }
@@ -44,6 +45,7 @@ data class VideoStatus(
     val playing: Boolean,
     val currentTime: Double,
     val duration: Double,
+    val volume: Double,
 )
 
 /** Antwort auf [Commands.STATUS_GET]. */
@@ -64,6 +66,7 @@ object Commands {
     fun notification(text: String) = json("notification" to text)
     fun app(app: RemoteApp) = json("app" to app.id)
     fun radioStation(station: Int) = json("radio_station" to station)
+    fun volume(level: Double) = json("volume" to level)
 
     fun musicOpenFolder(index: Int) = json("music" to "open_folder", "folder" to index)
     fun musicBack() = json("music" to "back")
@@ -77,6 +80,7 @@ object Commands {
     fun musicStop() = json("music" to "stop")
     fun musicForward(seconds: Int = 10) = json("music" to "forward", "seconds" to seconds)
     fun musicRewind(seconds: Int = 10) = json("music" to "rewind", "seconds" to seconds)
+    fun musicVolume(level: Double = 1.0) = json("music" to "volume", "level" to level)
 
     fun videoPlay(index: Int? = null) =
         if (index == null) json("video" to "play") else json("video" to "play", "file" to index)
@@ -86,6 +90,7 @@ object Commands {
     fun videoRewind(seconds: Int = 10) = json("video" to "rewind", "seconds" to seconds)
     fun videoScrollUp() = json("video" to "scroll_up")
     fun videoScrollDown() = json("video" to "scroll_down")
+    fun videoVolume(level: Double = 1.0) = json("video" to "volume", "level" to level)
 
     private fun json(vararg pairs: Pair<String, Any>): String =
         JSONObject().apply { pairs.forEach { (key, value) -> put(key, value) } }.toString()
@@ -122,6 +127,7 @@ fun parseStatus(text: String): AppStatus? = try {
                     playing = it.optBoolean("playing"),
                     currentTime = it.optDouble("current_time", 0.0),
                     duration = it.optDouble("duration", 0.0),
+                    volume = it.optDouble("volume", 1.0),
                 )
             },
             video = video?.let {
@@ -132,6 +138,7 @@ fun parseStatus(text: String): AppStatus? = try {
                     playing = it.optBoolean("playing"),
                     currentTime = it.optDouble("current_time", 0.0),
                     duration = it.optDouble("duration", 0.0),
+                    volume = it.optDouble("volume", 1.0),
                 )
             },
         )

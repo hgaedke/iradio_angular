@@ -143,6 +143,12 @@ private fun RadioPanel(appStatus: AppStatus, enabled: Boolean, onSend: (String) 
             }
             Spacer(modifier = Modifier.height(8.dp))
         }
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          ControlButton("Loud", true) { onSend(Commands.volume(1.0)) }
+          ControlButton("Middle", true) { onSend(Commands.volume(0.5)) }
+          ControlButton("Quiet", true) { onSend(Commands.volume(0.0)) }
+        }
     }
 }
 
@@ -184,6 +190,12 @@ private fun MusicPanel(music: MusicStatus, enabled: Boolean, onSend: (String) ->
             ControlButton("⏭", playbackEnabled) { onSend(Commands.musicPlayNext()) }
             ControlButton("▲", enabled) { onSend(Commands.musicScrollUp()) }
             ControlButton("▼", enabled) { onSend(Commands.musicScrollDown()) }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ControlButton("Loud", playbackEnabled) { onSend(Commands.musicVolume(1.0)) }
+            ControlButton("Middle", playbackEnabled) { onSend(Commands.musicVolume(0.5)) }
+            ControlButton("Quiet", playbackEnabled) { onSend(Commands.musicVolume(0.0)) }
         }
         Spacer(modifier = Modifier.height(8.dp))
         if (music.isPlaybackView) {
@@ -239,6 +251,12 @@ private fun VideoPanel(video: VideoStatus, enabled: Boolean, onSend: (String) ->
             ControlButton("▼ Liste", enabled) { onSend(Commands.videoScrollDown()) }
         }
         Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          ControlButton("Loud", enabled) { onSend(Commands.videoVolume(1.0)) }
+          ControlButton("Middle", enabled) { onSend(Commands.videoVolume(0.5)) }
+          ControlButton("Quiet", enabled) { onSend(Commands.videoVolume(0.0)) }
+        }
+      Spacer(modifier = Modifier.height(8.dp))
         // Antippen startet das Video und macht es zum aktiven Video
         SelectableList(
             items = video.files,
@@ -376,6 +394,7 @@ fun RemoteScreenMusicPreview() {
                     playing = true,
                     currentTime = 83.0,
                     duration = 225.0,
+                    volume = 1.0,
                 ),
                 video = null,
             ),
