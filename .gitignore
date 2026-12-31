@@ -49,3 +49,6 @@ Thumbs.db
 # notification_server
 /servers/command_server/node_modules
 /servers/command_server/commandServer.log.*
+
+# local config shortcut
+/README_local.md
