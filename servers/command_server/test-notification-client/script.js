@@ -9,9 +9,9 @@ ws.onclose = () => {
 };
 
 ws.onmessage = (event) => {
-    const messages = document.getElementById('messages');
+    const messages = document.getElementById('messagesFromServer');
     const newMessage = document.createElement('div');
-    newMessage.textContent = `Server: ${event.data}`;
+    newMessage.textContent = `${event.data}`;
     messages.appendChild(newMessage);
 };
 

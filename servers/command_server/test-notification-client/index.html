@@ -9,7 +9,19 @@
     <h1>WebSocket Test Client</h1>
     <input type="text" id="message" placeholder="Type a message">
     <button id="send">Send</button>
-    <div id="messages"></div>
+    <div id="examples">
+        <h2>Example messages</h2>
+        {"notification": "Hello"}<br>
+        {"app": "music"}<br>
+        {"radio_station": 3}<br>
+        {"music": "open_folder", "folder": "80er"}<br>
+        {"music": "play_file", "file": 2}<br>
+        {"music": "volume", "level": 0.5}<br>
+        {"video": "play", "file": 0}<br>
+        {"video": "forward", "seconds": 30}<br>
+    </div>
+    <h2>Messages from the server:</h2>
+    <div id="messagesFromServer"></div>
 
     <script src="script.js"></script>
 </body>
